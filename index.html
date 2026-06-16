@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FB Messenger → CSV Converter</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 0.95rem;
+      margin-bottom: 36px;
+      text-align: center;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2a2a45;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 580px;
+    }
+
+    #drop-zone {
+      border: 2px dashed #3a3a60;
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: #12122a;
+    }
+
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: #7c6af7;
+      background: #1c1a3a;
+    }
+
+    #drop-zone svg {
+      margin-bottom: 14px;
+      opacity: 0.6;
+    }
+
+    #drop-zone p {
+      color: #aaa;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    #drop-zone span {
+      color: #7c6af7;
+      font-weight: 600;
+    }
+
+    #file-input { display: none; }
+
+    .steps {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: #777;
+    }
+
+    .step-num {
+      background: #2a2a45;
+      color: #7c6af7;
+      font-weight: 700;
+      font-size: 0.75rem;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    #status-box {
+      display: none;
+      margin-top: 20px;
+      background: #12122a;
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+
+    #status-text {
+      font-size: 0.9rem;
+      color: #bbb;
+      margin-bottom: 8px;
+    }
+
+    #progress-bar-wrap {
+      background: #2a2a45;
+      border-radius: 99px;
+      height: 6px;
+      overflow: hidden;
+    }
+
+    #progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #7c6af7, #a78bfa);
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    #result-box {
+      display: none;
+      margin-top: 20px;
+      background: #0e2a1e;
+      border: 1px solid #1a5c36;
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    #result-box h3 {
+      color: #4ade80;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    #result-stats {
+      color: #86efac;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      line-height: 1.7;
+    }
+
+    #download-btn {
+      background: linear-gradient(135deg, #7c6af7, #a78bfa);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: opacity 0.2s;
+    }
+
+    #download-btn:hover { opacity: 0.88; }
+
+    #error-box {
+      display: none;
+      margin-top: 20px;
+      background: #2a0e0e;
+      border: 1px solid #5c1a1a;
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: #f87171;
+      font-size: 0.88rem;
+    }
+
+    .reset-link {
+      display: block;
+      text-align: center;
+      margin-top: 14px;
+      color: #555;
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .reset-link:hover { color: #888; }
+
+    footer {
+      margin-top: 28px;
+      color: #444;
+      font-size: 0.78rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📬 FB Messenger → CSV</h1>
+  <p class="subtitle">Convert your Facebook Messenger JSON export into one clean CSV — instantly, in your browser.</p>
+
+  <div class="card">
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#7c6af7" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p><span>Click to upload</span> or drag & drop your ZIP file here</p>
+      <p style="margin-top:6px; font-size:0.82rem; color:#555;">Facebook Messages ZIP export only</p>
+    </div>
+    <input type="file" id="file-input" accept=".zip" />
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div>Go to Facebook → Settings → Your Facebook Information → Download Your Information → select <strong>Messages</strong> → Format: <strong>JSON</strong> → Download</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div>Upload the downloaded <strong>.zip</strong> file here — no extraction needed</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div>Download your single merged <strong>CSV</strong> and feed it to any AI (Gemini, Claude, ChatGPT) for sales insights</div>
+      </div>
+    </div>
+
+    <div id="status-box">
+      <div id="status-text">Reading ZIP file…</div>
+      <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+    </div>
+
+    <div id="result-box">
+      <h3>✅ Conversion Complete!</h3>
+      <div id="result-stats"></div>
+      <button id="download-btn">⬇ Download CSV</button>
+      <span class="reset-link" onclick="resetTool()">Convert another file</span>
+    </div>
+
+    <div id="error-box"></div>
+  </div>
+
+  <footer>All processing happens in your browser. No data is uploaded to any server.</footer>
+
+  <script>
+    let csvContent = '';
+    let outputFilename = 'messenger_conversations.csv';
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const statusBox = document.getElementById('status-box');
+    const statusText = document.getElementById('status-text');
+    const progressBar = document.getElementById('progress-bar');
+    const resultBox = document.getElementById('result-box');
+    const resultStats = document.getElementById('result-stats');
+    const errorBox = document.getElementById('error-box');
+    const downloadBtn = document.getElementById('download-btn');
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) processFile(file);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) processFile(fileInput.files[0]);
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = outputFilename;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function resetTool() {
+      csvContent = '';
+      fileInput.value = '';
+      statusBox.style.display = 'none';
+      resultBox.style.display = 'none';
+      errorBox.style.display = 'none';
+      progressBar.style.width = '0%';
+    }
+
+    function showError(msg) {
+      errorBox.textContent = '⚠️ ' + msg;
+      errorBox.style.display = 'block';
+      statusBox.style.display = 'none';
+    }
+
+    function fixEncoding(str) {
+      // Facebook uses Latin-1 encoded UTF-8 for special characters (including Myanmar/emoji)
+      try {
+        return decodeURIComponent(escape(str));
+      } catch (e) {
+        return str;
+      }
+    }
+
+    function escapeCsv(val) {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    async function processFile(file) {
+      if (!file.name.endsWith('.zip')) {
+        showError('Please upload a .zip file from Facebook.');
+        return;
+      }
+
+      statusBox.style.display = 'block';
+      resultBox.style.display = 'none';
+      errorBox.style.display = 'none';
+      statusText.textContent = 'Reading ZIP file…';
+      progressBar.style.width = '5%';
+
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const allFiles = Object.keys(zip.files);
+
+        // Find all message JSON files
+        const messageFiles = allFiles.filter(f =>
+          f.match(/messages\/inbox\/.+\/message_\d+\.json$/i) ||
+          f.match(/messages\/archived_threads\/.+\/message_\d+\.json$/i) ||
+          f.match(/messages\/filtered_threads\/.+\/message_\d+\.json$/i)
+        );
+
+        if (messageFiles.length === 0) {
+          // Try a looser match
+          const looseMatch = allFiles.filter(f => f.includes('message_') && f.endsWith('.json'));
+          if (looseMatch.length === 0) {
+            showError('No message JSON files found in the ZIP. Make sure this is a Facebook Messages export.');
+            return;
+          }
+          messageFiles.push(...looseMatch);
+        }
+
+        statusText.textContent = `Found ${messageFiles.length} message file(s). Processing…`;
+        progressBar.style.width = '15%';
+
+        // Group files by conversation folder
+        const convMap = {};
+        for (const f of messageFiles) {
+          const parts = f.split('/');
+          // Get the conversation folder name (parent of the json file)
+          const convKey = parts.slice(0, -1).join('/');
+          if (!convMap[convKey]) convMap[convKey] = [];
+          convMap[convKey].push(f);
+        }
+
+        const convKeys = Object.keys(convMap);
+        let totalMessages = 0;
+        let totalConvs = 0;
+        const rows = [['conversation_id', 'conversation_name', 'participants', 'timestamp', 'datetime', 'sender', 'message_type', 'content', 'reactions']];
+
+        for (let i = 0; i < convKeys.length; i++) {
+          const convKey = convKeys[i];
+          const files = convMap[convKey].sort(); // sort to get message_1, message_2 etc in order
+
+          // Collect all messages for this conversation
+          let allMessages = [];
+          let convTitle = '';
+          let participants = [];
+
+          for (const filePath of files) {
+            try {
+              const text = await zip.files[filePath].async('string');
+              const data = JSON.parse(text);
+
+              if (!convTitle && data.title) convTitle = fixEncoding(data.title);
+              if (participants.length === 0 && data.participants) {
+                participants = data.participants.map(p => fixEncoding(p.name || ''));
+              }
+
+              if (data.messages && Array.isArray(data.messages)) {
+                allMessages = allMessages.concat(data.messages);
+              }
+            } catch (e) {
+              // Skip malformed files
+            }
+          }
+
+          if (allMessages.length === 0) continue;
+
+          // Sort messages chronologically
+          allMessages.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+
+          const convId = convKey.split('/').pop() || convKey;
+          const participantsStr = participants.join(' | ');
+
+          for (const msg of allMessages) {
+            const ts = msg.timestamp_ms || 0;
+            const dt = ts ? new Date(ts).toISOString().replace('T', ' ').substring(0, 19) : '';
+            const sender = fixEncoding(msg.sender_name || '');
+            const msgType = msg.type || 'Generic';
+
+            let content = '';
+            if (msg.content) {
+              content = fixEncoding(msg.content);
+            } else if (msg.photos) {
+              content = `[${msg.photos.length} photo(s)]`;
+            } else if (msg.videos) {
+              content = `[${msg.videos.length} video(s)]`;
+            } else if (msg.audio_files) {
+              content = `[audio message]`;
+            } else if (msg.sticker) {
+              content = '[sticker]';
+            } else if (msg.gifs) {
+              content = '[GIF]';
+            } else if (msg.files) {
+              content = `[file: ${msg.files.map(f => fixEncoding(f.name || 'file')).join(', ')}]`;
+            } else if (msg.share) {
+              content = `[shared link: ${msg.share.link || ''}]`;
+            }
+
+            let reactions = '';
+            if (msg.reactions && msg.reactions.length > 0) {
+              reactions = msg.reactions.map(r => `${fixEncoding(r.actor || '')}:${fixEncoding(r.reaction || '')}`).join(' | ');
+            }
+
+            rows.push([
+              escapeCsv(convId),
+              escapeCsv(convTitle),
+              escapeCsv(participantsStr),
+              escapeCsv(ts),
+              escapeCsv(dt),
+              escapeCsv(sender),
+              escapeCsv(msgType),
+              escapeCsv(content),
+              escapeCsv(reactions)
+            ]);
+            totalMessages++;
+          }
+
+          totalConvs++;
+          const pct = 15 + Math.round((i / convKeys.length) * 80);
+          progressBar.style.width = pct + '%';
+          statusText.textContent = `Processing conversation ${i + 1} of ${convKeys.length}…`;
+
+          // Yield to UI thread
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        progressBar.style.width = '100%';
+        statusText.textContent = 'Done!';
+
+        csvContent = rows.map(r => r.join(',')).join('\n');
+
+        const today = new Date().toISOString().substring(0, 10);
+        outputFilename = `messenger_export_${today}.csv`;
+
+        resultStats.innerHTML = `
+          📁 <strong>${totalConvs}</strong> conversations processed<br>
+          💬 <strong>${totalMessages.toLocaleString()}</strong> total messages<br>
+          📊 Ready to upload to Gemini, Claude, or ChatGPT for analysis
+        `;
+
+        setTimeout(() => {
+          statusBox.style.display = 'none';
+          resultBox.style.display = 'block';
+        }, 600);
+
+      } catch (err) {
+        showError('Failed to process ZIP: ' + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
